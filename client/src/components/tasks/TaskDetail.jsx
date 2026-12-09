@@ -4,9 +4,10 @@ import { useTasks } from '../../hooks/useTasks'
 import { useSheetDismiss } from '../../hooks/useSheetDismiss'
 import { api } from '../../api'
 import { formatDate, fmtTime, isOverdue, recurrenceLabel, getLinkLabel, getLinkStyle, priorityColor } from '../../utils'
-import { X, Trash2, Plus, Check, ChevronRight, ExternalLink, Sparkles, Pencil } from 'lucide-react'
+import { X, Trash2, Plus, Check, ChevronRight, ChevronDown, ExternalLink, Sparkles, Pencil } from 'lucide-react'
 import { DateTimePicker } from '../shared/DateTimePicker'
 import { AiResultModal } from './AiResultModal'
+import { DescriptionModal } from './DescriptionModal'
 import { LinkIcon, Select, TaskKey } from '../ui'
 import { STATUS_DISPLAY_LABELS, STATUS_ORDER } from './grouping'
 
@@ -43,6 +44,18 @@ const WEEK_DAYS = [
   { code: 'SA', label: 'S' },
   { code: 'SU', label: 'S' },
 ]
+
+function descriptionExcerpt(markdown) {
+  return markdown
+    .replace(/```[\s\S]*?```/g, ' code ')
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/^\s{0,3}(?:#{1,6}\s+|>\s?|[-*+]\s+|\d+\.\s+)/gm, '')
+    .replace(/<[^>]*>/g, '')
+    .replace(/[*_~`]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
 
 function _rruleProps(str) {
   if (!str || !str.includes('FREQ=')) return {}
@@ -486,6 +499,7 @@ export function TaskDetail() {
   const [title, setTitle]               = useState('')
   const [description, setDescription]   = useState('')
   const [descExpanded, setDescExpanded] = useState(false)
+  const [descEditing, setDescEditing] = useState(false)
   const [status, setStatus]             = useState('todo')
   const [dueDate, setDueDate]           = useState('')
   const [dueTime, setDueTime]           = useState('')
@@ -708,33 +722,18 @@ export function TaskDetail() {
             />
           </div>
 
-          {/* Description — task body; borderless, sits between title and subtasks */}
+          {/* Description opens in a separate reading/editing modal. */}
           <div className="space-y-1">
-            {(descExpanded || description.trim()) ? (
-              <>
-                <label className={MICRO_LABEL}>Description</label>
-                <textarea
-                  value={description}
-                  onChange={e => setDescription(e.target.value)}
-                  onBlur={() => {
-                    if (description !== (task.description || '')) autoSave(task.id, { description })
-                    if (!description.trim()) setDescExpanded(false)
-                  }}
-                  autoFocus={descExpanded}
-                  rows={3}
-                  className="w-full bg-transparent text-td-fg dark:text-tn-fg text-sm resize-none outline-none leading-relaxed placeholder-td-muted/40 dark:placeholder-tn-muted/40"
-                  placeholder="Add details…"
-                />
-              </>
-            ) : (
-              <button
-                onClick={() => setDescExpanded(true)}
-                className="flex items-center gap-1.5 text-sm text-td-muted dark:text-tn-muted hover:text-td-blue dark:hover:text-tn-blue transition-colors"
-              >
-                <Plus size={14} />
-                Add description
-              </button>
-            )}
+            <button
+              type="button"
+              aria-label={description.trim() ? 'Expand task description' : 'Add task description'}
+              aria-expanded={descExpanded}
+              onClick={() => { setDescExpanded(true); setDescEditing(false) }}
+              className="group flex w-full items-center gap-2 rounded-lg border border-td-border/50 dark:border-tn-border/50 bg-td-surface/60 dark:bg-tn-surface/60 px-3 py-2.5 text-left text-sm text-td-muted dark:text-tn-muted transition-colors hover:bg-td-surface dark:hover:bg-tn-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-td-blue dark:focus-visible:ring-tn-blue"
+            >
+              {description.trim() ? <><span className="shrink-0 text-[10px] font-semibold tracking-wider uppercase text-td-muted dark:text-tn-muted">Description</span><span className="min-w-0 flex-1 truncate">{descriptionExcerpt(description)}</span></> : <><Plus size={14} className="shrink-0" /><span className="flex-1">Add description</span></>}
+              <ChevronDown size={15} className="shrink-0 opacity-60 transition-transform group-hover:translate-y-0.5" />
+            </button>
           </div>
 
           {/* Subtasks — promoted directly under the title */}
@@ -798,19 +797,19 @@ export function TaskDetail() {
           {/* No overflow-hidden so absolute popover (DateTimePicker) isn't clipped */}
           <div className="rounded-xl border border-td-border/50 dark:border-tn-border/50 divide-y divide-td-border/30 dark:divide-tn-border/30 bg-td-surface dark:bg-tn-surface">
 
+            {/* Project — overlay Select */}
+            <PropertyRow label="Project">
+              <span className="truncate text-td-fg dark:text-tn-fg">{projectName}</span>
+              <ChevronRight size={12} className="text-td-muted/30 dark:text-tn-muted/30 shrink-0" />
+              <Select value={projectId} onChange={v => { const next = v || 'inbox'; setProjectId(next); autoSave(task.id, { project_id: next }) }} options={projectOptions} variant="overlay" ariaLabel="Project" title="Project" />
+            </PropertyRow>
+
             {/* Status — overlay Select makes the whole row tappable */}
             <PropertyRow label="Status">
               <span className={`w-2 h-2 rounded-full shrink-0 ${STATUS_DOT[status]}`} />
               <span>{STATUS_DISPLAY_LABELS[status] || status}</span>
               <ChevronRight size={12} className="text-td-muted/30 dark:text-tn-muted/30 shrink-0" />
-              <Select
-                value={status}
-                onChange={v => { setStatus(v); autoSave(task.id, { status: v }) }}
-                options={statusOptions}
-                variant="overlay"
-                ariaLabel="Status"
-                title="Status"
-              />
+              <Select value={status} onChange={v => { setStatus(v); autoSave(task.id, { status: v }) }} options={statusOptions} variant="overlay" ariaLabel="Status" title="Status" />
             </PropertyRow>
 
             {/* Due Date — renderTrigger gives DateTimePicker a property-row trigger */}
@@ -855,7 +854,7 @@ export function TaskDetail() {
             />
 
             {/* Recurrence — inline accordion */}
-            <RecurrenceEditor
+            {dueDate && <RecurrenceEditor
               recurrence={recurrence}
               recurrenceEnd={recurrenceEnd}
               onChange={({ recurrence: r, recurrence_end: re }) => {
@@ -864,25 +863,7 @@ export function TaskDetail() {
                 if (re !== undefined) { setRecurrenceEnd(re || ''); overrides.recurrence_end = re || null }
                 if (Object.keys(overrides).length) autoSave(task.id, overrides)
               }}
-            />
-
-            {/* Project — overlay Select */}
-            <PropertyRow label="Project">
-              <span className="truncate text-td-fg dark:text-tn-fg">{projectName}</span>
-              <ChevronRight size={12} className="text-td-muted/30 dark:text-tn-muted/30 shrink-0" />
-              <Select
-                value={projectId}
-                onChange={v => {
-                  const next = v || 'inbox'
-                  setProjectId(next)
-                  autoSave(task.id, { project_id: next })
-                }}
-                options={projectOptions}
-                variant="overlay"
-                ariaLabel="Project"
-                title="Project"
-              />
-            </PropertyRow>
+            />}
 
             {/* Assignee — overlay Select */}
             <PropertyRow label="Assignee">
@@ -951,6 +932,14 @@ export function TaskDetail() {
         </div>
       </aside>
 
+      {descExpanded && <DescriptionModal
+        description={description}
+        editing={descEditing}
+        onChange={setDescription}
+        onEditingChange={setDescEditing}
+        onClose={() => { setDescExpanded(false); setDescEditing(false) }}
+        onSave={() => { if (description !== (task.description || '')) autoSave(task.id, { description }) }}
+      />}
       {aiOpen && <AiResultModal taskId={task.id} onClose={() => setAiOpen(false)} />}
     </>
   )

@@ -159,7 +159,7 @@ function ViewHeader({ title, icon: Icon, filter }) {
           </div>
         )}
         {state.view !== 'calendar' && (
-          <div className="flex items-center gap-0.5 bg-td-surface dark:bg-tn-surface rounded-lg p-0.5">
+          <div className={`${['all', 'inbox'].includes(state.view) ? 'hidden md:flex' : 'flex'} items-center gap-0.5 bg-td-surface dark:bg-tn-surface rounded-lg p-0.5`}>
             <button
               onClick={() => dispatch({ type: 'SET_VIEW_MODE', payload: 'list' })}
               className={`min-h-[40px] min-w-[40px] flex items-center justify-center rounded-md transition-colors
