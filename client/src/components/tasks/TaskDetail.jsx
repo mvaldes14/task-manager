@@ -439,7 +439,6 @@ function TagCombobox({ tags, onChange }) {
     const t = (raw || input).trim().replace(/^@/, '')
     if (t && !tags.includes(t)) onChange([...tags, t])
     setInput('')
-    setOpen(false)
   }
 
   const removeTag = (t) => onChange(tags.filter(x => x !== t))
@@ -456,7 +455,7 @@ function TagCombobox({ tags, onChange }) {
           ))}
         </div>
       )}
-      <div className="relative">
+      {!open ? <button type="button" onClick={() => { setOpen(true); requestAnimationFrame(() => inputRef.current?.focus()) }} className="inline-flex items-center gap-1 text-[10px] text-td-muted/60 dark:text-tn-muted/60 hover:text-td-blue dark:hover:text-tn-blue"><Plus size={12} /> Add tag</button> : <div className="relative">
         <div className="flex gap-2">
           <input
             ref={inputRef}
@@ -467,7 +466,7 @@ function TagCombobox({ tags, onChange }) {
               if (e.key === 'Escape') { setOpen(false); setInput('') }
             }}
             onFocus={() => setOpen(true)}
-            onBlur={() => setTimeout(() => setOpen(false), 150)}
+            onBlur={() => setTimeout(() => { if (!inputRef.current?.matches(':focus')) setOpen(true) }, 150)}
             placeholder="Add tag…"
             className="flex-1 bg-td-surface dark:bg-tn-surface text-td-fg dark:text-tn-fg text-xs rounded-lg px-2.5 py-2 outline-none border border-td-border/50 dark:border-tn-border/50 placeholder-td-muted/40 dark:placeholder-tn-muted/40"
           />
@@ -485,7 +484,7 @@ function TagCombobox({ tags, onChange }) {
             ))}
           </div>
         )}
-      </div>
+      </div>}
     </div>
   )
 }
@@ -511,6 +510,7 @@ export function TaskDetail() {
   const [recurrenceEnd, setRecurrenceEnd] = useState('')
   const [subtaskInput, setSubtaskInput] = useState('')
   const [subtaskResults, setSubtaskResults] = useState([])
+  const [subtaskAdding, setSubtaskAdding] = useState(false)
   const [aiOpen, setAiOpen] = useState(false)
   const [keyboardHeight, setKeyboardHeight] = useState(0)
   const [saveIndicator, setSaveIndicator] = useState('idle') // 'idle' | 'saving' | 'saved'
@@ -729,7 +729,7 @@ export function TaskDetail() {
               aria-label={description.trim() ? 'Expand task description' : 'Add task description'}
               aria-expanded={descExpanded}
               onClick={() => { setDescExpanded(true); setDescEditing(false) }}
-              className="group flex w-full items-center gap-2 rounded-lg border border-td-border/50 dark:border-tn-border/50 bg-td-surface/60 dark:bg-tn-surface/60 px-3 py-2.5 text-left text-sm text-td-muted dark:text-tn-muted transition-colors hover:bg-td-surface dark:hover:bg-tn-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-td-blue dark:focus-visible:ring-tn-blue"
+              className="group flex w-full items-center gap-2 rounded-lg border border-td-border/50 dark:border-tn-border/50 bg-td-surface/60 dark:bg-tn-surface/60 px-3 py-2.5 text-left text-sm text-td-muted dark:text-tn-muted transition-colors hover:border-td-blue/40 dark:hover:border-tn-blue/40 hover:bg-td-surface dark:hover:bg-tn-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-td-blue dark:focus-visible:ring-tn-blue"
             >
               {description.trim() ? <><span className="shrink-0 text-[10px] font-semibold tracking-wider uppercase text-td-muted dark:text-tn-muted">Description</span><span className="min-w-0 flex-1 truncate">{descriptionExcerpt(description)}</span></> : <><Plus size={14} className="shrink-0" /><span className="flex-1">Add description</span></>}
               <ChevronDown size={15} className="shrink-0 opacity-60 transition-transform group-hover:translate-y-0.5" />
@@ -758,7 +758,7 @@ export function TaskDetail() {
                   ))}
                 </div>
               )}
-              <div className="flex gap-2">
+              {!subtaskAdding ? <button type="button" onClick={() => { setSubtaskAdding(true); requestAnimationFrame(() => subtaskInputRef.current?.focus()) }} className="inline-flex items-center gap-1 text-[10px] text-td-muted/60 dark:text-tn-muted/60 hover:text-td-blue dark:hover:text-tn-blue"><Plus size={12} /> Add subtask</button> : <div className="flex gap-2">
                 <input
                   ref={subtaskInputRef}
                   type="text" value={subtaskInput}
@@ -776,7 +776,7 @@ export function TaskDetail() {
                   className="shrink-0 flex items-center justify-center px-4 min-h-11 bg-td-surface dark:bg-tn-surface text-td-muted dark:text-tn-muted hover:text-td-blue dark:hover:text-tn-blue rounded-lg border border-td-border/50 dark:border-tn-border/50">
                   <Plus size={16} />
                 </button>
-              </div>
+              </div>}
             </div>
           </div>
 

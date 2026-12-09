@@ -118,8 +118,10 @@ export function TaskCard({ task, selected = false, onToggleSelect = () => {}, se
 
         {/* Content */}
         <div className="flex-1 min-w-0">
-          <TaskKey task={task} className="mb-0.5" />
-          {showStatusChip && <span className={`mb-1 inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize ${statusChipClasses[task.status] || statusChipClasses.todo}`}>{STATUS_DISPLAY_LABELS[task.status] || task.status}</span>}
+          <div className="flex flex-wrap items-center gap-2 mb-0.5">
+            <TaskKey task={task} />
+            {showStatusChip && <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize ${statusChipClasses[task.status] || statusChipClasses.todo}`}>{STATUS_DISPLAY_LABELS[task.status] || task.status}</span>}
+          </div>
           <p className={`text-sm leading-snug min-w-0 ${done ? 'line-through text-td-muted dark:text-tn-muted' : 'text-td-fg dark:text-tn-fg'}`}>
             {task.title}
           </p>
