@@ -8,6 +8,7 @@ import { AiResultModal } from './AiResultModal'
 import { SwipeableRow } from './SwipeableRow'
 import { Chip, LinkPills, TaskKey } from '../ui'
 import { TASK_DRAG_TYPE } from '../../constants/dnd'
+import { STATUS_DISPLAY_LABELS } from './grouping'
 import { useLongPress } from '../../hooks/useLongPress'
 
 export function TaskCard({ task, selected = false, onToggleSelect = () => {}, selectionActive = false, selectionEnabled = false }) {
@@ -112,6 +113,7 @@ export function TaskCard({ task, selected = false, onToggleSelect = () => {}, se
         {/* Content */}
         <div className="flex-1 min-w-0">
           <TaskKey task={task} className="mb-0.5" />
+          <span className="inline-flex mb-1 rounded-full px-2 py-0.5 text-[11px] font-semibold bg-td-surface dark:bg-tn-surface text-td-fg dark:text-tn-fg">{STATUS_DISPLAY_LABELS[task.status] || task.status}</span>
           <p className={`text-sm leading-snug min-w-0 ${done ? 'line-through text-td-muted dark:text-tn-muted' : 'text-td-fg dark:text-tn-fg'}`}>
             {task.title}
           </p>

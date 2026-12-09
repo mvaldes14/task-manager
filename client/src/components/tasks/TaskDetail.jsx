@@ -486,6 +486,7 @@ export function TaskDetail() {
   const [title, setTitle]               = useState('')
   const [description, setDescription]   = useState('')
   const [descExpanded, setDescExpanded] = useState(false)
+  const [descEditing, setDescEditing] = useState(false)
   const [status, setStatus]             = useState('todo')
   const [dueDate, setDueDate]           = useState('')
   const [dueTime, setDueTime]           = useState('')
@@ -712,8 +713,13 @@ export function TaskDetail() {
           <div className="space-y-1">
             {(descExpanded || description.trim()) ? (
               <>
-                <label className={MICRO_LABEL}>Description</label>
-                <textarea
+                <div className="flex items-center justify-between">
+                  <label className={MICRO_LABEL}>Description</label>
+                  <button type="button" onClick={() => setDescEditing(v => !v)} className="text-xs text-td-blue dark:text-tn-blue">
+                    {descEditing ? 'Read' : 'Edit Markdown'}
+                  </button>
+                </div>
+                {descEditing ? <textarea
                   value={description}
                   onChange={e => setDescription(e.target.value)}
                   onBlur={() => {
@@ -724,7 +730,7 @@ export function TaskDetail() {
                   rows={3}
                   className="w-full bg-transparent text-td-fg dark:text-tn-fg text-sm resize-none outline-none leading-relaxed placeholder-td-muted/40 dark:placeholder-tn-muted/40"
                   placeholder="Add details…"
-                />
+                /> : <div className="max-h-40 overflow-y-auto text-sm leading-relaxed text-td-fg dark:text-tn-fg whitespace-pre-wrap">{description || 'No description'}</div>}
               </>
             ) : (
               <button
@@ -798,19 +804,19 @@ export function TaskDetail() {
           {/* No overflow-hidden so absolute popover (DateTimePicker) isn't clipped */}
           <div className="rounded-xl border border-td-border/50 dark:border-tn-border/50 divide-y divide-td-border/30 dark:divide-tn-border/30 bg-td-surface dark:bg-tn-surface">
 
+            {/* Project — overlay Select */}
+            <PropertyRow label="Project">
+              <span className="truncate text-td-fg dark:text-tn-fg">{projectName}</span>
+              <ChevronRight size={12} className="text-td-muted/30 dark:text-tn-muted/30 shrink-0" />
+              <Select value={projectId} onChange={v => { const next = v || 'inbox'; setProjectId(next); autoSave(task.id, { project_id: next }) }} options={projectOptions} variant="overlay" ariaLabel="Project" title="Project" />
+            </PropertyRow>
+
             {/* Status — overlay Select makes the whole row tappable */}
             <PropertyRow label="Status">
               <span className={`w-2 h-2 rounded-full shrink-0 ${STATUS_DOT[status]}`} />
               <span>{STATUS_DISPLAY_LABELS[status] || status}</span>
               <ChevronRight size={12} className="text-td-muted/30 dark:text-tn-muted/30 shrink-0" />
-              <Select
-                value={status}
-                onChange={v => { setStatus(v); autoSave(task.id, { status: v }) }}
-                options={statusOptions}
-                variant="overlay"
-                ariaLabel="Status"
-                title="Status"
-              />
+              <Select value={status} onChange={v => { setStatus(v); autoSave(task.id, { status: v }) }} options={statusOptions} variant="overlay" ariaLabel="Status" title="Status" />
             </PropertyRow>
 
             {/* Due Date — renderTrigger gives DateTimePicker a property-row trigger */}
@@ -855,7 +861,7 @@ export function TaskDetail() {
             />
 
             {/* Recurrence — inline accordion */}
-            <RecurrenceEditor
+            {dueDate && <RecurrenceEditor
               recurrence={recurrence}
               recurrenceEnd={recurrenceEnd}
               onChange={({ recurrence: r, recurrence_end: re }) => {
@@ -864,25 +870,7 @@ export function TaskDetail() {
                 if (re !== undefined) { setRecurrenceEnd(re || ''); overrides.recurrence_end = re || null }
                 if (Object.keys(overrides).length) autoSave(task.id, overrides)
               }}
-            />
-
-            {/* Project — overlay Select */}
-            <PropertyRow label="Project">
-              <span className="truncate text-td-fg dark:text-tn-fg">{projectName}</span>
-              <ChevronRight size={12} className="text-td-muted/30 dark:text-tn-muted/30 shrink-0" />
-              <Select
-                value={projectId}
-                onChange={v => {
-                  const next = v || 'inbox'
-                  setProjectId(next)
-                  autoSave(task.id, { project_id: next })
-                }}
-                options={projectOptions}
-                variant="overlay"
-                ariaLabel="Project"
-                title="Project"
-              />
-            </PropertyRow>
+            />}
 
             {/* Assignee — overlay Select */}
             <PropertyRow label="Assignee">
