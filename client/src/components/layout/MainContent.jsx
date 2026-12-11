@@ -795,7 +795,7 @@ export function MainContent() {
       </div>
 
       {selectionActive && selectionEnabled && (
-        <BulkActionBar selectedIds={selectedIds} onClear={clearSelection} />
+        <BulkActionBar selectedIds={selectedIds} onClear={clearSelection} onDeselectMany={deselectMany} />
       )}
     </div>
   )
