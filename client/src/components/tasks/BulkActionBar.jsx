@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo } from 'react'
-import { Check, X, FolderInput, ChevronDown } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Check, X, FolderInput, ChevronDown, Trash2 } from 'lucide-react'
 import { useApp } from '../../context/AppContext'
 import { api } from '../../api'
 import { Select } from '../ui'
@@ -12,9 +12,11 @@ import { Select } from '../ui'
  * does not spawn recurrences the way the single-task path does, so a reversal
  * would be ambiguous.
  */
-export function BulkActionBar({ selectedIds, onClear }) {
+export function BulkActionBar({ selectedIds, onClear, onDeselectMany }) {
   const { state, dispatch, toast } = useApp()
   const { tasks, projects } = state
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
   const ids = useMemo(() => [...selectedIds], [selectedIds])
   const count = ids.length
@@ -78,6 +80,28 @@ export function BulkActionBar({ selectedIds, onClear }) {
     }
   }, [ids, count, applyRows, onClear, toast])
 
+  const handleDelete = useCallback(async () => {
+    if (deleting) return
+    setDeleting(true)
+    const deleted = []
+    try {
+      for (const id of ids) {
+        await api.deleteTask(id)
+        deleted.push(id)
+      }
+      deleted.forEach(id => dispatch({ type: 'DELETE_TASK', payload: id }))
+      setShowDeleteConfirm(false)
+      onClear()
+      toast(`Deleted ${count} ${count === 1 ? 'task' : 'tasks'}`)
+    } catch {
+      deleted.forEach(id => dispatch({ type: 'DELETE_TASK', payload: id }))
+      if (deleted.length) onDeselectMany?.(deleted)
+      toast('Failed to delete some tasks')
+    } finally {
+      setDeleting(false)
+    }
+  }, [deleting, ids, dispatch, onClear, onDeselectMany, toast, count])
+
   // Match TaskDetail's project picker: root/child hierarchy, inbox excluded.
   // Archived projects are excluded here — you don't move work into the archive.
   const projectOptions = (() => {
@@ -91,6 +115,7 @@ export function BulkActionBar({ selectedIds, onClear }) {
   })()
 
   return (
+    <>
     <div className="fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-[95]
       flex items-center gap-2 px-3 py-2 rounded-xl shadow-e2
       bg-td-surface dark:bg-tn-surface border border-td-border dark:border-tn-border">
@@ -131,6 +156,19 @@ export function BulkActionBar({ selectedIds, onClear }) {
         Complete
       </button>
 
+      {/* Delete */}
+      <button
+        onClick={() => setShowDeleteConfirm(true)}
+        aria-label={`Delete ${count} selected tasks`}
+        title="Delete selected tasks"
+        className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg
+          text-td-red dark:text-tn-red bg-td-red/10 dark:bg-tn-red/10
+          hover:bg-td-red/20 dark:hover:bg-tn-red/20 transition-colors"
+      >
+        <Trash2 size={14} />
+        Delete
+      </button>
+
       {/* Clear */}
       <button
         onClick={onClear}
@@ -142,5 +180,20 @@ export function BulkActionBar({ selectedIds, onClear }) {
         <X size={16} />
       </button>
     </div>
+    {showDeleteConfirm && (
+      <div className="fixed inset-0 z-[150] flex items-end sm:items-center justify-center bg-black/50 p-4"
+        role="presentation" onMouseDown={e => { if (e.target === e.currentTarget && !deleting) setShowDeleteConfirm(false) }}>
+        <section role="dialog" aria-modal="true" aria-labelledby="bulk-delete-title"
+          className="w-full max-w-md rounded-2xl bg-td-bg2 dark:bg-tn-bg2 p-5 shadow-e2">
+          <h2 id="bulk-delete-title" className="text-lg font-semibold text-td-fg dark:text-tn-fg">Delete selected tasks?</h2>
+          <p className="my-4 text-sm text-td-muted dark:text-tn-muted">Are you sure you want to delete these {count} tasks? This action cannot be undone.</p>
+          <div className="flex gap-3">
+            <button autoFocus disabled={deleting} onClick={() => setShowDeleteConfirm(false)} className="flex-1 py-3 rounded-xl bg-td-surface dark:bg-tn-surface text-td-muted dark:text-tn-muted font-medium text-sm">Cancel</button>
+            <button disabled={deleting} onClick={handleDelete} className="flex-1 py-3 rounded-xl bg-td-red/20 dark:bg-tn-red/20 text-td-red dark:text-tn-red font-medium text-sm disabled:opacity-50">{deleting ? 'Deleting…' : `Delete ${count} Tasks`}</button>
+          </div>
+        </section>
+      </div>
+    )}
+    </>
   )
 }
