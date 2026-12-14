@@ -10,6 +10,19 @@ export function formatDate(d) {
   return '📅 ' + date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
 
+export function isSubtaskDone(subtask) {
+  return subtask.linked_task_id ? subtask.linked_task_status === 'done' : Boolean(subtask.completed)
+}
+
+export function syncLinkedTaskStatuses(tasks) {
+  const statusById = new Map(tasks.map(task => [task.id, task.status]))
+  return tasks.map(task => task.subtasks?.length
+    ? { ...task, subtasks: task.subtasks.map(sub => sub.linked_task_id && statusById.has(sub.linked_task_id)
+      ? { ...sub, linked_task_status: statusById.get(sub.linked_task_id) }
+      : sub) }
+    : task)
+}
+
 export function isOverdue(task) {
   if (!task.due_date || task.status === 'done') return false
   const due = new Date(task.due_date + 'T00:00:00')

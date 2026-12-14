@@ -799,13 +799,12 @@ def update_subtask(tid, sid):
         for f in _ALLOWED_SUBTASK_FIELDS:
             if f in data: cur.execute(f"UPDATE subtasks SET {f}=%s WHERE id=%s", (data[f], sid))
         if 'completed' in data:
-            cur.execute("UPDATE subtasks SET completed=%s WHERE id=%s", (bool(data['completed']), sid))
-            if bool(data['completed']):
-                cur.execute("SELECT linked_task_id FROM subtasks WHERE id=%s", (sid,))
-                sub_row = cur.fetchone()
-                if sub_row and sub_row['linked_task_id']:
-                    cur.execute("UPDATE tasks SET status='done', completed_at=NOW(), updated_at=NOW() WHERE id=%s",
-                                (sub_row['linked_task_id'],))
+            # Linked rows reference real tasks: their completion is canonicalized
+            # through /api/tasks/<id> and must not be copied into subtasks.completed.
+            cur.execute("SELECT linked_task_id FROM subtasks WHERE id=%s AND task_id=%s", (sid, tid))
+            sub_row = cur.fetchone()
+            if sub_row and not sub_row['linked_task_id']:
+                cur.execute("UPDATE subtasks SET completed=%s WHERE id=%s", (bool(data['completed']), sid))
         cur.execute("SELECT * FROM subtasks WHERE id=%s", (sid,)); row = cur.fetchone(); conn.commit()
     finally:
         release_db(conn)

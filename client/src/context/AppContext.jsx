@@ -1,5 +1,5 @@
 import { createContext, useContext, useReducer, useCallback, useEffect, useRef } from 'react'
-import { isOverdue, isToday } from '../utils'
+import { isOverdue, isToday, syncLinkedTaskStatuses } from '../utils'
 import { getStoredThemeMode, resolveThemeMode } from '../theme'
 
 const AppContext = createContext(null)
@@ -55,12 +55,12 @@ const initialState = {
 
 function reducer(state, action) {
   switch (action.type) {
-    case 'SET_TASKS':        return { ...state, tasks: action.payload }
+    case 'SET_TASKS':        return { ...state, tasks: syncLinkedTaskStatuses(action.payload) }
     case 'SET_PROJECTS':     return { ...state, projects: action.payload }
     case 'SET_CURRENT_USER': return { ...state, currentUser: action.payload }
     case 'SET_USERS':        return { ...state, users: action.payload }
-    case 'ADD_TASK':        return { ...state, tasks: [action.payload, ...state.tasks] }
-    case 'UPDATE_TASK':     return { ...state, tasks: state.tasks.map(t => t.id === action.payload.id ? { ...t, ...action.payload } : t) }
+    case 'ADD_TASK':        return { ...state, tasks: syncLinkedTaskStatuses([action.payload, ...state.tasks]) }
+    case 'UPDATE_TASK':     return { ...state, tasks: syncLinkedTaskStatuses(state.tasks.map(t => t.id === action.payload.id ? { ...t, ...action.payload } : t)) }
     case 'DELETE_TASK':     return { ...state, tasks: state.tasks.filter(t => t.id !== action.payload), selectedTaskId: state.selectedTaskId === action.payload ? null : state.selectedTaskId }
     case 'ADD_PROJECT':     return { ...state, projects: [...state.projects, action.payload] }
     case 'UPDATE_PROJECT':  return { ...state, projects: state.projects.map(p => p.id === action.payload.id ? { ...p, ...action.payload } : p) }

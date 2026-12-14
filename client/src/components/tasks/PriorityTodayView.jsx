@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react'
 import { useApp } from '../../context/AppContext'
 import { useTasks } from '../../hooks/useTasks'
 import { api } from '../../api'
-import { isOverdue, fmtTime, priorityColor, rescheduleOptions } from '../../utils'
+import { isOverdue, fmtTime, priorityColor, rescheduleOptions, isSubtaskDone } from '../../utils'
 import { Clock, ChevronRight } from 'lucide-react'
 import { SwipeableRow } from './SwipeableRow'
 import { LinkPills, TaskKey } from '../ui'
@@ -50,18 +50,22 @@ function RescheduleSheet({ taskId, onClose }) {
 
 function FocusCard({ task }) {
   const { state, dispatch, confirm } = useApp()
-  const { toggleTask, deleteTask } = useTasks()
+  const { toggleTask, updateTask, deleteTask } = useTasks()
   const [rescheduleOpen, setRescheduleOpen] = useState(false)
 
   const project = state.projects.find(p => p.id === task.project_id)
   const done = task.status === 'done'
-  const subtasksDone = (task.subtasks || []).filter(s => s.completed).length
+  const subtasksDone = (task.subtasks || []).filter(isSubtaskDone).length
   const subtasksTotal = (task.subtasks || []).length
   const isDark = state.theme === 'dark'
   const accentColor = project?.color || (isDark ? '#89b4fa' : '#2e7de9')
 
   const handleSubtaskToggle = async (e, sub) => {
     e.stopPropagation()
+    if (sub.linked_task_id) {
+      await updateTask(sub.linked_task_id, { status: isSubtaskDone(sub) ? 'todo' : 'done' })
+      return
+    }
     try {
       await api.updateSubtask(task.id, sub.id, { completed: !sub.completed })
       const updated = await api.getTask(task.id)
@@ -167,30 +171,31 @@ function FocusCard({ task }) {
                           />
                         </div>
                       </div>
-                      {(task.subtasks || []).map(sub => (
-                        <div
+                      {(task.subtasks || []).map(sub => {
+                        const subDone = isSubtaskDone(sub)
+                        return <div
                           key={sub.id}
                           onClick={e => handleSubtaskToggle(e, sub)}
                           className="flex items-center gap-2.5 py-1.5 cursor-pointer group/sub"
                         >
                           <div
                             className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 transition-all
-                              ${sub.completed
+                              ${subDone
                                 ? 'border-td-green dark:border-tn-green bg-td-green/20 dark:bg-tn-green/20'
                                 : 'border-td-muted/40 dark:border-tn-muted/40 group-hover/sub:border-td-blue dark:group-hover/sub:border-tn-blue'
                               }`}
                           >
-                            {sub.completed && (
+                            {subDone && (
                               <svg width="7" height="6" viewBox="0 0 7 6" fill="none">
                                 <path d="M1 3L2.5 4.5L6 1" stroke="#9ece6a" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
                               </svg>
                             )}
                           </div>
-                          <span className={`text-[12px] ${sub.completed ? 'line-through text-td-muted dark:text-tn-muted' : 'text-td-muted dark:text-tn-nav'}`}>
-                            {sub.title}
+                          <span className={`text-[12px] ${subDone ? 'line-through text-td-muted dark:text-tn-muted' : 'text-td-muted dark:text-tn-nav'}`}>
+                            {sub.linked_task_title || sub.title}
                           </span>
                         </div>
-                      ))}
+                      })}
                     </div>
                   )}
                 </div>

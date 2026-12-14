@@ -3,7 +3,7 @@ import { useApp } from '../../context/AppContext'
 import { useTasks } from '../../hooks/useTasks'
 import { useSheetDismiss } from '../../hooks/useSheetDismiss'
 import { api } from '../../api'
-import { formatDate, fmtTime, isOverdue, recurrenceLabel, getLinkLabel, getLinkStyle, priorityColor } from '../../utils'
+import { formatDate, fmtTime, isOverdue, isSubtaskDone, recurrenceLabel, getLinkLabel, getLinkStyle, priorityColor } from '../../utils'
 import { X, Trash2, Plus, Check, ChevronRight, ChevronDown, ExternalLink, Sparkles, Pencil } from 'lucide-react'
 import { DateTimePicker } from '../shared/DateTimePicker'
 import { AiResultModal } from './AiResultModal'
@@ -231,8 +231,13 @@ function RecurrenceEditor({ recurrence, recurrenceEnd, onChange }) {
 
 function SubtaskRow({ sub, taskId }) {
   const { dispatch, toast } = useApp()
+  const { updateTask } = useTasks()
 
   const toggle = async () => {
+    if (sub.linked_task_id) {
+      await updateTask(sub.linked_task_id, { status: isSubtaskDone(sub) ? 'todo' : 'done' })
+      return
+    }
     try {
       await api.updateSubtask(taskId, sub.id, { completed: !sub.completed })
       const task = await api.getTask(taskId)
@@ -276,14 +281,16 @@ function SubtaskRow({ sub, taskId }) {
     }
   }
 
+  const isDone = isSubtaskDone(sub)
+
   return (
     <div className="flex items-center gap-1 group">
       {/* 44px hit target on touch; compact bubble on desktop */}
-      <button onClick={toggle} aria-label={sub.completed ? 'Mark subtask incomplete' : 'Mark subtask complete'}
+      <button onClick={toggle} aria-label={isDone ? 'Mark subtask incomplete' : 'Mark subtask complete'}
         className="shrink-0 flex items-center justify-center w-11 h-11 md:w-5 md:h-5">
         <span className={`w-5 h-5 md:w-4 md:h-4 rounded-full border-2 flex items-center justify-center transition-all
-          ${sub.completed ? 'bg-td-green/20 dark:bg-tn-green/20 border-td-green dark:border-tn-green' : 'border-td-muted/40 dark:border-tn-muted/40 hover:border-td-blue dark:border-tn-blue'}`}>
-          {sub.completed && <Check size={10} color="#9ece6a" strokeWidth={3} />}
+          ${isDone ? 'bg-td-green/20 dark:bg-tn-green/20 border-td-green dark:border-tn-green' : 'border-td-muted/40 dark:border-tn-muted/40 hover:border-td-blue dark:border-tn-blue'}`}>
+          {isDone && <Check size={10} color="#9ece6a" strokeWidth={3} />}
         </span>
       </button>
 
@@ -293,7 +300,7 @@ function SubtaskRow({ sub, taskId }) {
           className="flex-1 flex items-center gap-1.5 text-left hover:text-td-blue dark:hover:text-tn-blue transition-colors min-w-0"
         >
           <span className={`w-2 h-2 rounded-full shrink-0 ${STATUS_DOT[sub.linked_task_status || 'todo']}`} />
-          <span className={`text-sm truncate ${sub.completed ? 'line-through text-td-muted dark:text-tn-muted' : 'text-td-fg dark:text-tn-fg'}`}>
+          <span className={`text-sm truncate ${isDone ? 'line-through text-td-muted dark:text-tn-muted' : 'text-td-fg dark:text-tn-fg'}`}>
             {sub.linked_task_title || sub.title}
           </span>
           <ExternalLink size={10} className="shrink-0 opacity-40" />
@@ -739,7 +746,7 @@ export function TaskDetail() {
           {/* Subtasks — promoted directly under the title */}
           <div className="space-y-1.5">
             <label className={MICRO_LABEL}>
-              Subtasks {task.subtasks?.length > 0 && `(${task.subtasks.filter(s => s.completed).length}/${task.subtasks.length})`}
+              Subtasks {task.subtasks?.length > 0 && `(${task.subtasks.filter(isSubtaskDone).length}/${task.subtasks.length})`}
             </label>
             <div className="divide-y divide-td-border/30 dark:divide-tn-border/30">
               {(task.subtasks || []).map(s => (
